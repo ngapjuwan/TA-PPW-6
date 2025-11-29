@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Cuaca - Fitur Lengkap</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Gaya khusus untuk placeholder dalam Dark Mode (dibiarkan karena ini gaya placeholder) */
+        .darkmode-input::placeholder {
+            color: #9ca3af; /* gray-400 */
+        }
+        /* Menggunakan appearance-none untuk menghilangkan tampilan default checkbox */
+        .toggle-switch {
+            appearance: none;
+            width: 3rem; 
+            height: 1.5rem; 
+            background-color: #d1d5db;
+            border-radius: 9999px;
+            cursor: pointer;
+            position: relative;
+            transition: background-color 0.3s;
+        }
+        .toggle-switch:checked {
+            background-color: #3b82f6;
+        }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 1rem; 
+            height: 1rem;
+            background-color: plum;
+            border-radius: 9999px;
+            transition: transform 0.3s;
+        }
+        .toggle-switch:checked::after {
+            transform: translateX(1.5rem);
+        }
+    </style>
+</head>
+<body id="body" class="bg-gray-100 min-h-screen flex items-center justify-center p-4 transition duration-300">
+
+<div id="weatherCard" class="bg-white p-8 rounded-2xl w-full max-w-lg shadow-2xl transition duration-300">
+    <h1 class="text-3xl font-extrabold text-gray-800 dark:text-white mb-2 flex items-center">
+        <i class="fas fa-cloud-sun text-blue-500 mr-3"></i> My Cuaca
+    </h1>
+    <p id="timestamp" class="text-sm text-gray-500 dark:text-gray-400 mb-4 transition duration-300">Pembaruan: —</p>
+
+    <div class="flex gap-3 mb-4">
+        <div class="relative flex-grow">
+            <input id="cityInput" type="text" placeholder="Masukkan kota (mis. Jakarta)"
+                    class="border border-gray-300 p-3 rounded-xl w-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-150"
+                    oninput="showAutoComplete()">
+            <i class="fas fa-search absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+            <div id="autocompleteList" class="absolute z-10 w-full bg-white border border-gray-300 rounded-lg mt-1 shadow-lg max-h-40 overflow-y-auto hidden dark:bg-gray-700 dark:border-gray-600">
+                </div>
+        </div>
+        <button onclick="getWeather()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl transition duration-150 shadow-md">
+            Cari
+        </button>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6 p-3 bg-gray-50 rounded-lg dark:bg-gray-700 dark:text-gray-300 transition duration-300">
+        <div class="flex gap-2 items-center">
+            <span class="text-sm font-semibold text-gray-800 dark:text-white">Pintas:</span>
+            <button onclick="setCity('Jakarta')" class="border border-gray-300 hover:bg-gray-200 px-3 py-1 rounded-full text-xs transition duration-150 dark:border-gray-600 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-300">Jakarta</button>
+            <button onclick="setCity('Lampung')" class="border border-gray-300 hover:bg-gray-200 px-3 py-1 rounded-full text-xs transition duration-150 dark:border-gray-600 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-300">Lampung</button>
+            <button onclick="saveFavorite()" class="text-green-500 hover:text-green-600 transition duration-150 text-xs">
+                <i class="fas fa-save mr-1"></i> Simpan
+            </button>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <button onclick="refreshWeather()" class="text-gray-600 hover:text-blue-500 transition duration-150 dark:text-gray-300 text-sm">
+                <i class="fas fa-sync-alt mr-1"></i> Refresh
+            </button>
+            
+            <label class="flex items-center space-x-2 cursor-pointer">
+                <span class="text-sm font-medium text-gray-800 dark:text-white">°F</span>
+                <input id="tempToggle" type="checkbox" onchange="toggleFahrenheit()" class="toggle-switch">
+            </label>
+            
+            <label class="flex items-center space-x-2 cursor-pointer">
+                <span class="text-sm font-medium text-gray-800 dark:text-white"><i class="fas fa-moon"></i> Dark</span>
+                <input id="darkModeToggle" type="checkbox" onchange="toggleDarkMode()" class="toggle-switch">
+            </label>
+        </div>
+    </div>
+
+    <div id="loading" class="text-center text-base font-bold text-blue-500 hidden mb-4 p-2 bg-blue-50 rounded-lg dark:bg-gray-700 dark:text-blue-400 transition duration-300">
+        <i class="fas fa-spinner fa-spin mr-2"></i> Memuat data cuaca, harap tunggu...
+    </div>
+    
+    <div class="text-center mb-6">
+        <h2 id="location" class="text-4xl font-extrabold text-gray-800 dark:text-white transition duration-300">—</h2>
+        <p id="description" class="italic text-gray-500 dark:text-gray-400 capitalize transition duration-300 mb-2">—</p>
+        <p id="minMaxToday" class="text-sm font-medium text-gray-600 dark:text-gray-300 transition duration-300">—</p>
+    </div>
+
+   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center border-t border-b py-4 mb-6 dark:border-gray-700 transition duration-300">
+    <div class="flex flex-col items-center">
+        <i class="fas fa-thermometer-three-quarters text-2xl text-red-500 mb-1"></i>
+        <p class="text-sm font-medium text-black dark:text-gray-400">Suhu</p>
+        <p class="text-xl font-bold text-black dark:text-white" id="temperature">--°C</p>
+    </div>
+    <div class="flex flex-col items-center">
+        <i class="fas fa-tint text-2xl text-blue-400 mb-1"></i>
+        <p class="text-sm font-medium text-black dark:text-gray-400">Kelembapan</p>
+        <p class="text-xl font-bold text-black dark:text-white" id="humidity">--%</p>
+    </div>
+    <div class="flex flex-col items-center">
+        <i class="fas fa-wind text-2xl text-green-500 mb-1"></i>
+        <p class="text-sm font-medium text-black dark:text-gray-400">Angin</p>
+        <p class="text-xl font-bold text-black dark:text-white" id="windSpeed">-- m/s</p>
+    </div>
+    <div class="flex flex-col items-center">
+        <i class="fas fa-chart-bar text-2xl text-yellow-500 mb-1"></i>
+        <p class="text-sm font-medium text-black dark:text-gray-400">Tekanan</p>
+        <p class="text-xl font-bold text-black dark:text-white" id="pressure">-- hPa</p>
+    </div>
+</div>
+
+<h3 class="mt-4 text-xl font-bold text-gray-800 dark:text-white mb-3">Prakiraan 5 Hari</h3>
+<div id="forecast" class="grid grid-cols-5 gap-3">
+</div>
+
+<h3 class="mt-6 text-xl font-bold text-gray-800 dark:text-white mb-3">Kota Favorit</h3>
+<div id="favoriteCities" class="flex flex-wrap gap-2 text-sm">
+    <p class="text-gray-500 dark:text-gray-400" id="noFavorites">Tidak ada favorit.</p>
+</div>
+<script>
+const apiKey = "d2c822dedb90ac1793c487bab6e55626";
+let currentCity = "";
+let isFahrenheit = false;
+let autoUpdateInterval;
+
+// --- FUNGSI FAVORIT & AUTOCOMPLETE ---
+
+// Memuat kota favorit dari Local Storage
+function loadFavorites() {
+    const favorites = JSON.parse(localStorage.getItem('favoriteCities')) || [];
+    const container = document.getElementById('favoriteCities');
+    container.innerHTML = '';
+
+    if (favorites.length === 0) {
+        // Teks ini menggunakan kelas dark mode agar terlihat
+        container.innerHTML = `<p class="text-gray-500 dark:text-gray-400" id="noFavorites">Tidak ada favorit.</p>`;
+        return;
+    }
+
+    favorites.forEach(city => {
+        const btn = document.createElement('button');
+        btn.onclick = () => setCity(city);
+        // Kelas tombol favorit: Biru gelap di Light, Biru muda di Dark
+        btn.className = 'bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-1 rounded-full text-xs dark:bg-blue-800 dark:text-blue-100 transition duration-150';
+        btn.innerText = city;
+        container.appendChild(btn);
+    });
+}
+
+// Menyimpan kota saat ini ke favorit
+function saveFavorite() {
+    if (!currentCity) return alert("Cari kota terlebih dahulu untuk menyimpannya.");
+
+    let favorites = JSON.parse(localStorage.getItem('favoriteCities')) || [];
+    const city = currentCity.split(',')[0].trim(); // Ambil hanya nama kota
+
+    if (!favorites.includes(city)) {
+        favorites.push(city);
+        localStorage.setItem('favoriteCities', JSON.stringify(favorites));
+        alert(`${city} telah ditambahkan ke favorit!`);
+        loadFavorites();
+    } else {
+        alert(`${city} sudah ada di daftar favorit.`);
+    }
+}
+
+// Menampilkan saran autocomplete (dasar: hanya dari favorit)
+function showAutoComplete() {
+    const input = document.getElementById('cityInput').value.toLowerCase().trim();
+    const list = document.getElementById('autocompleteList');
+    list.innerHTML = '';
+    
+    if (input.length < 2) {
+        list.classList.add('hidden');
+        return;
+    }
+
+    const favorites = JSON.parse(localStorage.getItem('favoriteCities')) || [];
+    const suggestions = favorites.filter(city => city.toLowerCase().startsWith(input));
+
+    if (suggestions.length > 0) {
+        suggestions.forEach(city => {
+            const item = document.createElement('div');
+            // Teks autocomplete: Hitam di Light, Putih di Dark
+            item.className = 'p-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 transition duration-150 text-gray-800 dark:text-white';
+            item.innerText = city;
+            item.onclick = () => selectCity(city);
+            list.appendChild(item);
+        });
+        list.classList.remove('hidden');
+    } else {
+        list.classList.add('hidden');
+    }
+}
+
+// Memilih kota dari autocomplete
+function selectCity(city) {
+    document.getElementById('cityInput').value = city;
+    document.getElementById('autocompleteList').classList.add('hidden');
+    getWeather();
+}
+
+// --- FUNGSI UTAMA CUACA ---
+
+function setCity(city) {
+    document.getElementById("cityInput").value = city;
+    getWeather();
+}
+
+// Fungsi untuk menghentikan dan memulai ulang auto-update
+function startAutoUpdate() {
+    if (autoUpdateInterval) clearInterval(autoUpdateInterval);
+    // Real-time updates setiap 5 menit (300000 ms)
+    autoUpdateInterval = setInterval(() => {
+        if (currentCity) {
+            console.log("Auto-refreshing weather data...");
+            getWeather(false); // Jangan tampilkan loading indicator saat auto-refresh
+        }
+    }, 300000); 
+}
+
+async function getWeather(showLoading = true) {
+    const city = document.getElementById("cityInput").value.trim();
+    if (!city) return alert("Masukkan nama kota.");
+    currentCity = city;
+    
+    if (showLoading) document.getElementById("loading").classList.remove("hidden");
+    document.getElementById('autocompleteList').classList.add('hidden');
+
+    try {
+        // Step 1: Geocoding (untuk mendapatkan lat/lon)
+        const geoResponse = await fetch(`https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(city)}&appid=${apiKey}`);
+        const geo = await geoResponse.json();
+        
+        if (!geo.length) {
+            alert("Kota tidak ditemukan.");
+            return;
+        }
+
+        const { lat, lon, name, country } = geo[0];
+        
+        // Step 2: Weather and Forecast
+        const weatherResponse = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`);
+        const weatherData = await weatherResponse.json();
+
+        updateWeather(name + ", " + country, weatherData);
+        startAutoUpdate(); // Mulai timer setelah data berhasil diambil
+    } catch (e) {
+        console.error(e);
+        alert("Gagal mengambil data cuaca.");
+    } finally {
+        if (showLoading) document.getElementById("loading").classList.add("hidden");
+    }
+}
+
+function updateWeather(location, data) {
+    const todayData = data.list[0];
+    const temp = todayData.main.temp;
+    const tempMin = todayData.main.temp_min;
+    const tempMax = todayData.main.temp_max;
+    const humidity = todayData.main.humidity;
+    const windSpeed = todayData.wind.speed;
+    const description = todayData.weather[0].description;
+    const pressure = todayData.main.pressure;
+
+    document.getElementById("location").innerText = location;
+    document.getElementById("description").innerText = description;
+    document.getElementById("temperature").innerText = convertTemp(temp);
+    
+    // Suhu Min/Max Hari Ini
+    document.getElementById("minMaxToday").innerText = 
+        `Min: ${convertTemp(tempMin)} | Maks: ${convertTemp(tempMax)}`;
+
+    document.getElementById("humidity").innerText = humidity + "%";
+    document.getElementById("windSpeed").innerText = windSpeed + " m/s";
+    document.getElementById("pressure").innerText = pressure + " hPa";
+
+    // Timestamp
+    const currentTime = new Date().toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' });
+    document.getElementById("timestamp").innerText = `Pembaruan: ${currentTime}`;
+
+    showForecast(data.list);
+}
+
+function showForecast(forecastData) {
+    const forecastEl = document.getElementById("forecast");
+    forecastEl.innerHTML = "";
+    
+    // Ambil data sekitar pukul 12 siang (indeks 4) untuk 5 hari ke depan
+    // Mulai dari indeks 4 (untuk waktu siang) dan ambil setiap 8 data (24 jam)
+    const dailyData = [];
+    for (let i = 4; dailyData.length < 5 && i < forecastData.length; i += 8) {
+        dailyData.push(forecastData[i]);
+    }
+
+    dailyData.forEach(d => {
+        const date = new Date(d.dt * 1000).toLocaleDateString("id-ID", { weekday: "short" });
+        const icon = d.weather[0].icon;
+        const tempMin = d.main.temp_min;
+        const tempMax = d.main.temp_max;
+        
+        const isDark = document.getElementById("darkModeToggle").checked;
+        const iconFilterClass = isDark ? 'dark:invert' : '';
+        
+        // Kelas untuk prakiraan
+        forecastEl.innerHTML += `
+            <div class="bg-gray-100 p-3 rounded-lg text-center dark-day dark:bg-gray-700 transition duration-300">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">${date}</p>
+                <p class="text-xs text-gray-700 dark:text-gray-300">Min: ${convertTemp(tempMin, true)}</p>
+                <p class="text-lg font-bold text-gray-800 dark:text-white">Maks: ${convertTemp(tempMax, true)}</p>
+                <img src="https://openweathermap.org/img/wn/${icon}.png" class="mx-auto w-10 h-10 ${iconFilterClass}">
+                <p class="text-xs italic text-gray-500 dark:text-gray-400 capitalize">${d.weather[0].description}</p>
+            </div>
+        `;
+    });
+}
+
+// Param kedua (isForecast) digunakan untuk memastikan tidak ada simbol '-' di prakiraan
+function convertTemp(temp, isForecast = false) {
+    const val = Math.round(temp);
+    const unit = isFahrenheit ? '°F' : '°C';
+
+    if (isFahrenheit) {
+        const f = Math.round(temp * 9/5 + 32);
+        return `${f}${unit}`;
+    }
+    return `${val}${unit}`;
+}
+
+
+function toggleFahrenheit() {
+    isFahrenheit = document.getElementById("tempToggle").checked;
+    if (currentCity) getWeather(false);
+}
+
+function toggleDarkMode() {
+    const isDark = document.getElementById("darkModeToggle").checked;
+    const body = document.getElementById("body");
+    const card = document.getElementById("weatherCard");
+    const input = document.getElementById("cityInput");
+    const forecastDays = document.querySelectorAll(".dark-day");
+
+    if (isDark) {
+        body.classList.replace("bg-gray-100", "bg-gray-900");
+        card.classList.replace("bg-white", "bg-gray-800");
+        // HAPUS BARIS INI: card.classList.add("text-white");
+        input.classList.add("bg-gray-700", "text-white", "border-gray-600", "darkmode-input");
+        input.classList.remove("border-gray-300");
+        
+        // Tombol Pintas
+        document.querySelectorAll('.flex.gap-2 button').forEach(btn => {
+            btn.classList.add("dark:border-gray-600", "dark:hover:bg-gray-600");
+            btn.classList.add("dark:text-gray-300"); 
+        });
+
+        // Prakiraan hari
+        forecastDays.forEach(el => el.classList.replace("bg-gray-100", "bg-gray-700"));
+
+        // Favorite Buttons (update warna)
+        document.querySelectorAll('#favoriteCities button').forEach(btn => {
+            btn.classList.replace("bg-blue-100", "bg-blue-800");
+            btn.classList.replace("text-blue-800", "text-blue-100"); 
+            btn.classList.add("dark:text-blue-100");
+        });
+        
+    } else {
+        body.classList.replace("bg-gray-900", "bg-gray-100");
+        card.classList.replace("bg-gray-800", "bg-white");
+        // HAPUS BARIS INI: card.classList.remove("text-white");
+        input.classList.remove("bg-gray-700", "text-white", "border-gray-600", "darkmode-input");
+        input.classList.add("border-gray-300");
+
+        document.querySelectorAll('.flex.gap-2 button').forEach(btn => {
+            btn.classList.remove("dark:border-gray-600", "dark:hover:bg-gray-600");
+            btn.classList.remove("dark:text-gray-300"); 
+        });
+        
+        forecastDays.forEach(el => el.classList.replace("bg-gray-700", "bg-gray-100"));
+
+        document.querySelectorAll('#favoriteCities button').forEach(btn => {
+            btn.classList.replace("bg-blue-800", "bg-blue-100");
+            btn.classList.replace("text-blue-100", "text-blue-800"); 
+            btn.classList.remove("dark:text-blue-100");
+        });
+    }
+
+    if (currentCity) getWeather(false);
+}
+
+function refreshWeather() {
+    if (currentCity) getWeather();
+    else alert("Cari kota terlebih dahulu.");
+}
+
+// Inisialisasi
+document.addEventListener('DOMContentLoaded', () => {
+    loadFavorites();
+    toggleDarkMode(); // Set dark mode awal jika checkbox dicentang
+});
+
+// Tutup autocomplete saat mengklik di luar
+document.addEventListener('click', (e) => {
+    const autocompleteList = document.getElementById('autocompleteList');
+    const cityInput = document.getElementById('cityInput');
+    if (!autocompleteList.contains(e.target) && e.target !== cityInput) {
+        autocompleteList.classList.add('hidden');
+    }
+});
+</script>
+</body>
+</html>
